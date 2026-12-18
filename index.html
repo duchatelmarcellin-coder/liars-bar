@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Liar's Bar – En ligne</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--gold:#e8b44a;--red:#c4302b;--panel:rgba(31,21,18,.93);--line:#3d2b22;--txt:#f3e9dc;--mute:#a8957f}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(ellipse at top,#3d1d13 0%,#120c0a 65%) fixed #120c0a;color:var(--txt);min-height:100vh}
+#app{max-width:720px;margin:0 auto;padding:14px 12px 40px}
+h1.logo{font-family:Georgia,"Times New Roman",serif;font-size:46px;letter-spacing:3px;text-align:center;color:var(--gold);text-shadow:0 0 20px rgba(232,180,74,.4);margin:26px 0 2px}
+.sub{text-align:center;color:var(--mute);margin-bottom:22px;font-style:italic}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.panel h2{font-size:17px;margin-bottom:12px;color:var(--gold)}
+label{display:block;font-size:13px;color:var(--mute);margin:0 0 6px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0d0907;color:var(--txt);font-size:16px;margin-bottom:12px}
+input.codein{text-transform:uppercase;letter-spacing:6px;font-family:monospace;font-size:22px;text-align:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:none;border-radius:10px;padding:13px 16px;font-size:16px;font-weight:700;cursor:pointer;color:#1a110c;background:var(--gold);width:100%;transition:transform .1s,opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.red{background:var(--red);color:#fff}
+.btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.or{text-align:center;color:var(--mute);margin:12px 0;font-size:13px}
+.code{font-family:monospace;font-size:46px;letter-spacing:10px;text-align:center;color:var(--gold);margin:4px 0 12px}
+.plist{list-style:none}
+.plist li{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;display:flex;justify-content:space-between;background:#160f0c}
+.muted{color:var(--mute);font-size:14px}
+.center{text-align:center}
+details summary{cursor:pointer;color:var(--gold);font-weight:700}
+details p,details li{color:var(--mute);font-size:14px;line-height:1.5;margin-top:8px}
+details ul{padding-left:18px}
+
+/* Jeu */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.top .round{color:var(--mute);font-size:13px}
+.tablecard{background:var(--panel);border:2px solid var(--gold);border-radius:12px;padding:6px 14px;text-align:center}
+.tablecard small{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:1px}
+.tablecard b{font-family:Georgia,serif;font-size:22px;color:var(--gold);letter-spacing:2px}
+.seats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.seat{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:9px 10px;font-size:14px;position:relative}
+.seat .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat .info{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:4px}
+.seat.turn{border-color:var(--gold);box-shadow:0 0 14px rgba(232,180,74,.45)}
+.seat.me .nm::after{content:" (toi)";color:var(--gold);font-weight:400}
+.seat.dead{opacity:.4}
+.seat.dead .nm::before{content:"💀 "}
+.seat.off .nm::after{content:" (parti)";color:var(--mute)}
+.felt{background:radial-gradient(ellipse at center,#2c6248,#163524);border:7px solid #4d2e1d;border-radius:22px;padding:16px 10px;text-align:center;margin:12px 0;min-height:150px;box-shadow:inset 0 0 30px rgba(0,0,0,.6)}
+.felt .what{font-size:14px;margin-bottom:10px;color:#e6f0e9}
+.felt .pilecount{font-size:12px;color:#b9d3c3;margin-top:10px}
+.status{text-align:center;font-weight:700;font-size:17px;margin:6px 0 10px;min-height:24px}
+.status.mine{color:var(--gold);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.cards{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.card{width:58px;height:84px;border-radius:8px;background:#fbf6ec;color:#2a1d16;position:relative;display:inline-flex;align-items:center;justify-content:center;font-size:30px;box-shadow:0 3px 8px rgba(0,0,0,.5);border:2px solid #d8cdb8;transition:transform .15s,box-shadow .15s;user-select:none;flex-shrink:0}
+.card .c1,.card .c2{position:absolute;font-size:14px;font-weight:800;line-height:1}
+.card .c1{top:4px;left:5px}
+.card .c2{bottom:4px;right:5px;transform:rotate(180deg)}
+.card.K,.card.A{color:#9b1c18}
+.card.J{background:linear-gradient(135deg,#3b1d5c,#7a2a8c);color:#ffd76a;border-color:#b07de0}
+.card.back{background:repeating-linear-gradient(45deg,#7a1f1b 0 6px,#5a1512 6px 12px);border-color:var(--gold)}
+.card.ok{box-shadow:0 3px 8px rgba(0,0,0,.5),0 0 0 2px rgba(232,180,74,.55)}
+.hand .card{cursor:pointer}
+.hand .card.sel{transform:translateY(-14px);box-shadow:0 0 0 3px var(--gold),0 8px 16px rgba(0,0,0,.6)}
+.handbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 10px 12px;margin-top:8px}
+.handbox .lbl{font-size:13px;color:var(--mute);margin-bottom:12px;text-align:center}
+.actions{display:flex;gap:10px;margin-top:14px}
+.actions .btn{flex:1}
+.log{list-style:none;font-size:13px;color:var(--mute);margin-top:12px}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.log li:last-child{color:var(--txt)}
+
+/* Overlay */
+#overlay{position:fixed;inset:0;background:rgba(5,3,2,.88);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+#overlay.hidden{display:none}
+.ov{max-width:420px;width:100%;text-align:center}
+.ov h3{font-family:Georgia,serif;font-size:28px;color:var(--gold);margin-bottom:12px}
+.ov p{font-size:17px;margin:8px 0}
+.flip .card{animation:flip .6s both}
+.flip .card:nth-child(2){animation-delay:.15s}
+.flip .card:nth-child(3){animation-delay:.3s}
+@keyframes flip{from{transform:rotateY(90deg)}to{transform:rotateY(0)}}
+.verdict{font-size:24px!important;font-weight:800;margin-top:18px!important;opacity:0;animation:appear .4s 1.2s forwards}
+.verdict.lie{color:#ff5b52}.verdict.truth{color:#6fe09a}
+.next{opacity:0;animation:appear .4s 2s forwards;color:var(--mute)}
+@keyframes appear{to{opacity:1}}
+.gun{font-size:76px;margin:10px 0;display:inline-block}
+.gun.shake{animation:shake .25s infinite}
+@keyframes shake{25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+.bigword{font-family:Georgia,serif;font-size:56px;font-weight:900;letter-spacing:4px}
+.bigword.click{color:#cfc4b4}
+.bigword.bang{color:#ff3b30;text-shadow:0 0 30px #ff3b30}
+.flash{animation:flash .6s}
+@keyframes flash{0%{background:#ff2a1f}100%{background:rgba(5,3,2,.88)}}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2b1d17;border:1px solid var(--gold);color:var(--txt);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;z-index:30;pointer-events:none;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+@media (min-width:560px){.seats{grid-template-columns:repeat(4,1fr)}.card{width:66px;height:94px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="overlay" class="hidden"></div>
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   LIAR'S BAR – multijoueur en P2P (PeerJS / WebRTC)
+   L'hôte fait tourner la partie, les autres se connectent
+   avec le code de session. Aucun serveur à installer.
+   ========================================================= */
+const PREFIX = 'liarsbar-mdc-v1-';
+const RANK = {Q:{n:'DAME',l:'D',s:'♛'},K:{n:'ROI',l:'R',s:'♚'},A:{n:'AS',l:'A',s:'♠'},J:{n:'JOKER',l:'J',s:'★'}};
+const ORDER = {Q:0,K:1,A:2,J:3};
+const MAX_PLAYERS = 4;
+
+let peer=null, conn=null, isHost=false, conns={}, G=null, view=null;
+let selected = new Set();
+let timers = [];
+let lastShotKey = null, shotShowAt = 0, lastRevealKey = null;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ==LOGIC START== (tourne uniquement chez l'hôte)
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function makeDeck(){const d=[];let id=0;for(const v of ['Q','K','A'])for(let k=0;k<6;k++)d.push({id:id++,v});d.push({id:id++,v:'J'},{id:id++,v:'J'});return shuffle(d);}
+function sortHand(h){h.sort((a,b)=>ORDER[a.v]-ORDER[b.v]);}
+function addLog(m){G.log.push(m);if(G.log.length>40)G.log.shift();}
+function later(fn,ms){timers.push(setTimeout(fn,ms));}
+function nextIdx(from,pred){const n=G.players.length;for(let k=1;k<=n;k++){const j=(from+k)%n;if(pred(G.players[j],j))return j;}return -1;}
+function aliveCount(){return G.players.filter(p=>p.alive).length;}
+function mustCall(i){
+  const me=G.players[i];
+  if(!G.lastPlay) return false;
+  if(me.hand.length===0) return true;
+  // si plus personne d'autre n'a de cartes, on est obligé d'accuser
+  return G.players.every((p,j)=>j===i||!p.alive||p.hand.length===0);
+}
+function startGame(){
+  G.players.forEach(p=>{p.alive=true;p.shots=0;p.bullet=1+Math.floor(Math.random()*6);p.hand=[];});
+  G.log=[];G.winner=-1;G.round=0;
+  addLog('La partie commence !');
+  newRound(Math.floor(Math.random()*G.players.length));
+}
+function newRound(starter){
+  G.round++;
+  const deck=makeDeck();
+  G.players.forEach(p=>{p.hand=p.alive?deck.splice(0,5):[];sortHand(p.hand);});
+  G.tableCard=['Q','K','A'][Math.floor(Math.random()*3)];
+  G.lastPlay=null;G.reveal=null;G.shot=null;G.pile=0;
+  if(!G.players[starter]||!G.players[starter].alive) starter=nextIdx(starter,p=>p.alive);
+  G.turn=starter;G.phase='playing';
+  addLog(`Manche ${G.round} — carte de table : ${RANK[G.tableCard].n}`);
+  broadcast();
+}
+function doPlay(i,ids){
+  const me=G.players[i];
+  if(!Array.isArray(ids)||ids.length<1||ids.length>3) return;
+  if(mustCall(i)) return;
+  const uniq=[...new Set(ids)];
+  if(uniq.length!==ids.length) return;
+  const cards=uniq.map(id=>me.hand.find(c=>c.id===id));
+  if(cards.some(c=>!c)) return;
+  me.hand=me.hand.filter(c=>!uniq.includes(c.id));
+  G.lastPlay={player:i,cards};
+  G.pile+=cards.length;
+  addLog(`${me.name} pose ${cards.length} carte${cards.length>1?'s':''} : « ${cards.length} ${RANK[G.tableCard].n} »`);
+  let t=nextIdx(i,(p,j)=>j!==i&&p.alive&&p.hand.length>0);
+  if(t<0) t=nextIdx(i,(p,j)=>j!==i&&p.alive);
+  G.turn=t;
+  broadcast();
+}
+function doCall(i){
+  const lp=G.lastPlay;
+  if(!lp||lp.player===i) return;
+  const lying=lp.cards.some(c=>c.v!==G.tableCard&&c.v!=='J');
+  const loser=lying?lp.player:i;
+  G.phase='reveal';
+  G.reveal={caller:i,target:lp.player,cards:lp.cards,lying,loser,key:Date.now()};
+  addLog(`${G.players[i].name} crie MENTEUR sur ${G.players[lp.player].name} → ${lying?'il mentait !':'il disait la vérité !'}`);
+  broadcast();
+  later(()=>doShot(loser),4300);
+}
+function doShot(i){
+  if(G.phase!=='reveal') return;
+  const p=G.players[i];
+  if(!p.alive){afterShot(i);return;}
+  p.shots++;
+  const dead=p.shots>=p.bullet;
+  if(dead) p.alive=false;
+  G.phase='shot';
+  G.shot={player:i,dead,n:p.shots,key:Date.now()};
+  addLog(dead?`💥 PAN ! ${p.name} est éliminé.`:`*clic* ${p.name} survit (${p.shots}/6).`);
+  broadcast();
+  later(()=>afterShot(i),4600);
+}
+function afterShot(i){
+  if(aliveCount()<=1){endGame();return;}
+  newRound(G.players[i].alive?i:nextIdx(i,p=>p.alive));
+}
+function endGame(){
+  G.phase='over';
+  G.winner=G.players.findIndex(p=>p.alive);
+  G.reveal=null;G.shot=null;
+  addLog(G.winner>=0?`🏆 ${G.players[G.winner].name} remporte la partie !`:'Plus personne en vie…');
+  broadcast();
+}
+function handleLeave(pid){
+  if(!G) return;
+  const i=G.players.findIndex(p=>p.id===pid);
+  if(i<0) return;
+  const p=G.players[i];
+  delete conns[pid];
+  if(G.phase==='lobby'){G.players.splice(i,1);broadcast();return;}
+  p.connected=false;
+  if(G.phase==='over'){broadcast();return;}
+  const wasAlive=p.alive;
+  p.alive=false;p.hand=[];
+  if(wasAlive) addLog(`${p.name} a quitté la table.`);
+  if(G.phase==='playing'){
+    if(aliveCount()<=1){endGame();return;}
+    if(G.turn===i){
+      const lp=G.lastPlay?G.lastPlay.player:-1;
+      let t=nextIdx(i,(q,j)=>q.alive&&q.hand.length>0&&j!==lp);
+      if(t<0&&G.lastPlay) t=nextIdx(i,(q,j)=>q.alive&&j!==lp);
+      if(t<0){newRound(nextIdx(i,q=>q.alive));return;}
+      G.turn=t;
+    }
+  }
+  broadcast();
+}
+function handleAction(pid,a){
+  if(!G||!a) return;
+  const i=G.players.findIndex(p=>p.id===pid);
+  if(i<0) return;
+  if(a.type==='start'&&pid==='host'&&G.phase==='lobby'&&G.players.length>=2){startGame();return;}
+  if(a.type==='restart'&&pid==='host'&&G.phase==='over'){
+    G.players=G.players.filter(p=>p.connected);
+    G.players.forEach(p=>{p.hand=[];p.alive=true;p.shots=0;});
+    G.phase='lobby';G.log=[];G.lastPlay=null;G.reveal=null;G.shot=null;
+    broadcast();return;
+  }
+  if(G.phase!=='playing'||G.turn!==i||!G.players[i].alive) return;
+  if(a.type==='play') doPlay(i,a.ids);
+  else if(a.type==='call') doCall(i);
+}
+function makeView(pid){
+  const you=G.players.findIndex(p=>p.id===pid);
+  const me=G.players[you];
+  return {
+    code:G.code, phase:G.phase, you, round:G.round, tableCard:G.tableCard, turn:G.turn, pile:G.pile||0,
+    players:G.players.map(p=>({name:p.name,alive:p.alive,count:p.hand.length,shots:p.shots,connected:p.connected})),
+    hand:me?me.hand:[],
+    lastPlay:G.lastPlay?{player:G.lastPlay.player,count:G.lastPlay.cards.length}:null,
+    reveal:G.reveal, shot:G.shot, winner:G.winner,
+    mustCall:(G.phase==='playing'&&you===G.turn)?mustCall(you):false,
+    log:G.log.slice(-6)
+  };
+}
+// ==LOGIC END==
+
+/* ---------- Réseau ---------- */
+function broadcast(){
+  if(!G) return;
+  for(const p of G.players){
+    if(p.id==='host'){view=makeView('host');render();}
+    else if(conns[p.id]&&conns[p.id].open){
+      try{conns[p.id].send({t:'state',v:makeView(p.id)});}catch(e){}
+    }
+  }
+}
+function sendAction(a){
+  if(isHost) handleAction('host',a);
+  else if(conn&&conn.open) conn.send({t:'act',a});
+}
+function genCode(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ';let c='';for(let i=0;i<4;i++)c+=L[Math.floor(Math.random()*L.length)];return c;}
+function getName(){
+  const n=($('#name')?.value||'').trim().slice(0,16);
+  if(!n){toast('Entre ton pseudo');return null;}
+  try{localStorage.setItem('lb_name',n);}catch(e){}
+  return n;
+}
+
+function createGame(retry=0){
+  const name=retry?G.players[0].name:getName(); if(!name) return;
+  const code=genCode();
+  toast('Création de la table…');
+  peer=new Peer(PREFIX+code,{debug:0});
+  peer.on('open',()=>{
+    isHost=true;
+    G={code,phase:'lobby',players:[{id:'host',name,alive:true,hand:[],shots:0,bullet:1,connected:true}],log:[]};
+    history.replaceState(null,'',location.pathname+'?code='+code);
+    broadcast();
+  });
+  peer.on('connection',c=>{
+    c.on('data',d=>onHostData(c,d));
+    c.on('close',()=>handleLeave(c.peer));
+    c.on('error',()=>handleLeave(c.peer));
+  });
+  peer.on('disconnected',()=>{try{peer.reconnect();}catch(e){}});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'&&retry<3){peer.destroy();G=G||{players:[{name}]};createGame(retry+1);}
+    else if(e.type==='peer-unavailable'){}
+    else toast('Erreur de connexion : '+e.type);
+  });
+  if(!retry) G={players:[{name}]};
+}
+function onHostData(c,d){
+  if(!d||typeof d!=='object') return;
+  if(d.t==='join'){
+    if(G.phase!=='lobby'){c.send({t:'error',msg:'La partie a déjà commencé.'});setTimeout(()=>c.close(),300);return;}
+    if(G.players.length>=MAX_PLAYERS){c.send({t:'error',msg:'La table est pleine (4 joueurs max).'});setTimeout(()=>c.close(),300);return;}
+    if(G.players.some(p=>p.id===c.peer)) return;
+    const name=String(d.name||'Joueur').trim().slice(0,16)||'Joueur';
+    conns[c.peer]=c;
+    G.players.push({id:c.peer,name,alive:true,hand:[],shots:0,bullet:1,connected:true});
+    broadcast();
+  } else if(d.t==='act'){
+    handleAction(c.peer,d.a);
+  }
+}
+
+function joinGame(){
+  const name=getName(); if(!name) return;
+  const code=($('#code')?.value||'').trim().toUpperCase();
+  if(code.length!==4){toast('Le code fait 4 lettres');return;}
+  toast('Connexion à la table '+code+'…');
+  peer=new Peer({debug:0});
+  let ok=false;
+  peer.on('open',()=>{
+    conn=peer.connect(PREFIX+code,{reliable:true});
+    conn.on('open',()=>{ok=true;conn.send({t:'join',name});history.replaceState(null,'',location.pathname+'?code='+code);});
+    conn.on('data',d=>{
+      if(d.t==='state'){view=d.v;render();}
+      else if(d.t==='error'){toast(d.msg);setTimeout(goHome,1800);}
+    });
+    conn.on('close',()=>{if(view){toast("L'hôte a quitté la partie.");setTimeout(goHome,1800);}});
+  });
+  peer.on('error',e=>{
+    if(e.type==='peer-unavailable') toast('Partie introuvable. Vérifie le code.');
+    else toast('Erreur de connexion : '+e.type);
+  });
+  setTimeout(()=>{if(!ok)toast('Toujours rien… vérifie le code.');},9000);
+}
+function goHome(){
+  timers.forEach(clearTimeout);timers=[];
+  try{peer&&peer.destroy();}catch(e){}
+  peer=null;conn=null;isHost=false;conns={};G=null;view=null;selected.clear();
+  $('#overlay').className='hidden';
+  renderHome();
+}
+
+/* ---------- Affichage ---------- */
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2600);}
+function cardHTML(c,extra=''){
+  if(!c) return `<div class="card back ${extra}"></div>`;
+  const r=RANK[c.v];
+  return `<div class="card ${c.v} ${extra}" data-card="${c.id}"><span class="c1">${r.l}</span>${r.s}<span class="c2">${r.l}</span></div>`;
+}
+function renderHome(){
+  let saved='';try{saved=localStorage.getItem('lb_name')||'';}catch(e){}
+  const urlCode=(new URLSearchParams(location.search).get('code')||'').toUpperCase().slice(0,4);
+  $('#app').innerHTML=`
+  <h1 class="logo">LIAR'S BAR</h1>
+  <p class="sub">Bluffe. Accuse. Survis à la roulette.</p>
+  <div class="panel">
+    <label for="name">Ton pseudo</label>
+    <input id="name" maxlength="16" placeholder="Ex : Marcellin" value="${esc(saved)}">
+    ${urlCode?'':`<button class="btn" data-act="create">🃏 Créer une partie</button><div class="or">— ou —</div>`}
+    <label for="code">Code de la partie</label>
+    <input id="code" class="codein" maxlength="4" placeholder="ABCD" value="${esc(urlCode)}">
+    <button class="btn ${urlCode?'':'ghost'}" data-act="join">Rejoindre</button>
+    ${urlCode?`<div class="or">— ou —</div><button class="btn ghost" data-act="create">Créer ma propre partie</button>`:''}
+  </div>
+  <div class="panel">
+    <details><summary>📜 Les règles</summary>
+      <ul>
+        <li>2 à 4 joueurs. Paquet de 20 cartes : 6 Dames, 6 Rois, 6 As et 2 Jokers. Chacun reçoit 5 cartes.</li>
+        <li>À chaque manche, une <b>carte de table</b> est tirée (Dame, Roi ou As).</li>
+        <li>À ton tour, pose 1 à 3 cartes face cachée en prétendant que ce sont des cartes de table. Tu peux mentir !</li>
+        <li>Le joueur suivant peut <b>poser à son tour</b> ou crier <b>MENTEUR</b>.</li>
+        <li>Les cartes sont révélées : s'il y a une carte qui n'est ni la carte de table ni un Joker, le menteur joue à la roulette. Sinon, c'est l'accusateur.</li>
+        <li>Chaque joueur a son revolver : 1 balle sur 6. Plus tu tires, plus c'est risqué.</li>
+        <li>Après chaque tir, nouvelle manche. Le dernier survivant gagne.</li>
+      </ul>
+    </details>
+  </div>`;
+}
+function renderLobby(v){
+  const link=location.origin+location.pathname+'?code='+v.code;
+  $('#app').innerHTML=`
+  <h1 class="logo" style="font-size:34px">LIAR'S BAR</h1>
+  <div class="panel center">
+    <div class="muted">Code de la partie</div>
+    <div class="code">${esc(v.code)}</div>
+    <button class="btn ghost" data-act="share" data-link="${esc(link)}">🔗 Partager le lien d'invitation</button>
+  </div>
+  <div class="panel">
+    <h2>Joueurs (${v.players.length}/${MAX_PLAYERS})</h2>
+    <ul class="plist">${v.players.map((p,i)=>`<li><span>${esc(p.name)}${i===v.you?' <span class="muted">(toi)</span>':''}</span><span>${i===0?'👑 Hôte':'🍺'}</span></li>`).join('')}</ul>
+    ${isHost
+      ?`<button class="btn" data-act="start" ${v.players.length<2?'disabled':''}>Lancer la partie</button>
+        ${v.players.length<2?'<p class="muted center" style="margin-top:8px">Il faut au moins 2 joueurs.</p>':''}`
+      :`<p class="muted center">En attente que l'hôte lance la partie…</p>`}
+  </div>
+  <button class="btn ghost" data-act="leave">Quitter</button>`;
+}
+function renderGame(v){
+  const me=v.players[v.you];
+  const myTurn=v.phase==='playing'&&v.turn===v.you&&me&&me.alive;
+  selected=new Set([...selected].filter(id=>v.hand.some(c=>c.id===id)));
+  const tc=RANK[v.tableCard]||{n:'?'};
+  const seats=v.players.map((p,i)=>`
+    <div class="seat ${i===v.turn&&v.phase==='playing'?'turn':''} ${i===v.you?'me':''} ${!p.alive?'dead':''} ${!p.connected?'off':''}">
+      <div class="nm">${esc(p.name)}</div>
+      <div class="info"><span>🂠 ${p.count}</span><span>🔫 ${p.shots}/6</span></div>
+    </div>`).join('');
+  let center;
+  if(v.lastPlay){
+    const who=v.players[v.lastPlay.player].name;
+    center=`<div class="what"><b>${esc(who)}</b> affirme : « ${v.lastPlay.count} ${tc.n}${v.lastPlay.count>1&&tc.n!=='AS'?'S':''} »</div>
+      <div class="cards">${Array(v.lastPlay.count).fill(0).map(()=>cardHTML(null)).join('')}</div>`;
+  } else center=`<div class="what">Personne n'a encore posé de cartes.</div><div style="font-size:44px">🍺</div>`;
+  let status='';
+  if(v.phase==='playing'){
+    if(!me.alive) status='💀 Tu es éliminé. Tu regardes la partie.';
+    else if(myTurn) status=v.mustCall?"C'est ton tour : tu dois crier MENTEUR !":"C'est ton tour !";
+    else status=`Tour de ${esc(v.players[v.turn].name)}…`;
+  }
+  const canPlay=myTurn&&!v.mustCall&&selected.size>=1&&selected.size<=3;
+  const canCall=myTurn&&v.lastPlay&&v.lastPlay.player!==v.you;
+  $('#app').innerHTML=`
+  <div class="top">
+    <div><div style="font-family:Georgia,serif;color:var(--gold);font-size:20px">LIAR'S BAR</div><div class="round">Manche ${v.round} · Table ${esc(v.code)}</div></div>
+    <div class="tablecard"><small>Carte de table</small><b>${tc.n}</b></div>
+  </div>
+  <div class="seats">${seats}</div>
+  <div class="felt">${center}<div class="pilecount">Cartes posées cette manche : ${v.pile}</div></div>
+  <div class="status ${myTurn?'mine':''}">${status}</div>
+  ${me&&me.alive?`
+  <div class="handbox">
+    <div class="lbl">Ta main ${myTurn&&!v.mustCall?'— touche 1 à 3 cartes':''} · les cartes encadrées comptent comme ${tc.n}</div>
+    <div class="cards hand">${v.hand.map(c=>cardHTML(c,(selected.has(c.id)?'sel ':'')+((c.v===v.tableCard||c.v==='J')?'ok':''))).join('')||'<span class="muted">Plus de cartes</span>'}</div>
+    <div class="actions">
+      <button class="btn" data-act="play" ${canPlay?'':'disabled'}>Poser ${selected.size||''}</button>
+      <button class="btn red" data-act="call" ${canCall?'':'disabled'}>MENTEUR !</button>
+    </div>
+  </div>`:''}
+  <ul class="log">${v.log.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>
+  <div style="margin-top:14px"><button class="btn ghost" data-act="leave">Quitter la partie</button></div>`;
+}
+function renderOverlay(v){
+  const ov=$('#overlay');
+  if(v.phase==='reveal'&&v.reveal){
+    const r=v.reveal,P=v.players;
+    if(lastRevealKey===r.key) return;
+    lastRevealKey=r.key;
+    ov.className='';
+    ov.innerHTML=`<div class="ov">
+      <h3>MENTEUR !</h3>
+      <p><b>${esc(P[r.caller].name)}</b> accuse <b>${esc(P[r.target].name)}</b></p>
+      <p class="muted">Carte de table : ${RANK[v.tableCard].n}</p>
+      <div class="cards flip" style="margin:16px 0">${r.cards.map(c=>cardHTML(c,(c.v===v.tableCard||c.v==='J')?'ok':'')).join('')}</div>
+      <p class="verdict ${r.lying?'lie':'truth'}">${r.lying?esc(P[r.target].name)+' mentait !':esc(P[r.target].name)+' disait la vérité !'}</p>
+      <p class="next">🔫 ${esc(P[r.loser].name)} va jouer à la roulette…</p>
+    </div>`;
+  } else if(v.phase==='shot'&&v.shot){
+    const s=v.shot,name=esc(v.players[s.player].name),isMe=s.player===v.you;
+    if(lastShotKey!==s.key){lastShotKey=s.key;shotShowAt=Date.now()+1900;setTimeout(()=>view&&renderOverlay(view),1950);}
+    ov.className='';
+    if(Date.now()<shotShowAt){
+      ov.innerHTML=`<div class="ov"><p>${isMe?'Tu poses':name+' pose'} le canon sur ${isMe?'ta':'sa'} tempe…</p>
+        <div class="gun shake">🔫</div><p class="muted">Coup n°${s.n} — 1 balle, 6 chambres</p></div>`;
+    } else if(!ov.dataset.done||ov.dataset.done!=String(s.key)){
+      ov.dataset.done=s.key;
+      ov.innerHTML=`<div class="ov ${s.dead?'':''}">
+        <div class="bigword ${s.dead?'bang':'click'}">${s.dead?'PAN !':'*clic*'}</div>
+        <p style="margin-top:14px">${s.dead?`💀 ${isMe?'Tu es éliminé…':name+' est éliminé.'}`:`${isMe?'Tu survis':name+' survit'}… pour l'instant (${s.n}/6).`}</p></div>`;
+      if(s.dead){ov.classList.add('flash');try{navigator.vibrate&&navigator.vibrate([300,80,300]);}catch(e){}}
+    }
+  } else if(v.phase==='over'){
+    ov.className='';
+    const w=v.winner>=0?v.players[v.winner]:null;
+    ov.innerHTML=`<div class="ov">
+      <div style="font-size:70px">${w&&v.winner===v.you?'🏆':'🥃'}</div>
+      <h3>${w?(v.winner===v.you?'Tu as gagné !':esc(w.name)+' gagne !'):'Partie terminée'}</h3>
+      <p class="muted">Dernier survivant du Liar's Bar.</p>
+      <div style="margin-top:20px">${isHost?'<button class="btn" data-act="restart">Rejouer avec la même table</button>':'<p class="muted">En attente de l\'hôte pour rejouer…</p>'}</div>
+      <div style="margin-top:10px"><button class="btn ghost" data-act="leave">Quitter</button></div></div>`;
+  } else {
+    ov.className='hidden';ov.innerHTML='';ov.dataset.done='';
+  }
+}
+function render(){
+  if(!view) return;
+  if(view.phase==='lobby'){ $('#overlay').className='hidden'; renderLobby(view); }
+  else { renderGame(view); renderOverlay(view); }
+}
+
+/* ---------- Clics ---------- */
+document.addEventListener('click',e=>{
+  const cardEl=e.target.closest('.hand [data-card]');
+  if(cardEl&&view){
+    const id=+cardEl.dataset.card;
+    const myTurn=view.phase==='playing'&&view.turn===view.you&&!view.mustCall;
+    if(!myTurn){toast("Ce n'est pas ton tour");return;}
+    if(selected.has(id)) selected.delete(id);
+    else if(selected.size<3) selected.add(id);
+    else toast('3 cartes maximum');
+    render();return;
+  }
+  const b=e.target.closest('[data-act]'); if(!b||b.disabled) return;
+  const act=b.dataset.act;
+  if(act==='create') createGame();
+  else if(act==='join') joinGame();
+  else if(act==='start') sendAction({type:'start'});
+  else if(act==='restart') sendAction({type:'restart'});
+  else if(act==='play'){sendAction({type:'play',ids:[...selected]});selected.clear();}
+  else if(act==='call') sendAction({type:'call'});
+  else if(act==='leave'){if(confirm('Quitter la partie ?')){history.replaceState(null,'',location.pathname);goHome();}}
+  else if(act==='share'){
+    const link=b.dataset.link;
+    if(navigator.share) navigator.share({title:"Liar's Bar",text:'Rejoins ma table de Liar\'s Bar !',url:link}).catch(()=>{});
+    else if(navigator.clipboard) navigator.clipboard.writeText(link).then(()=>toast('Lien copié !'));
+    else prompt('Copie ce lien :',link);
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!view){ if(e.target.id==='code') joinGame(); }
+});
+window.addEventListener('beforeunload',e=>{ if(isHost&&G&&G.players.length>1){e.preventDefault();e.returnValue='';} });
+
+if(typeof Peer==='undefined'){document.body.innerHTML='<p style="padding:30px;color:#fff">Impossible de charger PeerJS. Vérifie ta connexion internet.</p>';}
+else renderHome();
+</script>
+</body>
+</html>
